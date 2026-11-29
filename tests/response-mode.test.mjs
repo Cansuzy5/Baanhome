@@ -61,3 +61,49 @@ test('when both sections are requested, the staff section focuses on the next st
   assert.deepEqual(reply.customerReferenceIds, ['booking']);
   assert.deepEqual(reply.referenceIds, ['booking', 'handbook']);
 });
+
+test('Thai answers with stray Chinese are regenerated from the same evidence, preserving English service names', async () => {
+  const meeting = { ...booking, id: 'meeting', title: 'Meeting & Stay', customerMessage: 'VIP ใหญ่ ไม่เกิน 50 คน อาหารเริ่ม 250 บาท/คน', summary: 'ข้อมูลภายในห้ามส่งลูกค้า' };
+  const prompts = [];
+  const result = await answerConversation({ query: 'ลูกค้าอยากจัดสัมมนาพร้อมพัก มีอะไรเสนอได้บ้าง?', contextItems: [meeting] }, async prompt => {
+    prompts.push(prompt);
+    if (prompts.length === 1) return JSON.stringify({ ids: ['meeting'], audience: 'customer', responseMode: 'fact' });
+    assert.match(prompt, /VIP ใหญ่ ไม่เกิน 50 คน อาหารเริ่ม 250 บาท\/คน/);
+    assert.doesNotMatch(prompt, /ข้อมูลภายในห้ามส่งลูกค้า/);
+    return JSON.stringify({ text: prompts.length === 2 ? 'Meeting & Stay รบกวนแจ้งจำนวนผู้参ร่วมค่ะ' : 'Meeting & Stay มีห้อง VIP ใหญ่รองรับไม่เกิน 50 คน อาหารเริ่ม 250 บาท/คน รบกวนแจ้งจำนวนผู้เข้าร่วมค่ะ', ids: ['meeting'] });
+  });
+  assert.equal(prompts.length, 3);
+  assert.match(prompts[2], /ตรวจพบอักษรภาษาอื่นปน/);
+  assert.match(result.customerAnswer, /ผู้เข้าร่วม/);
+  assert.doesNotMatch(result.customerAnswer, /\p{Script=Han}/u);
+  assert.deepEqual(result.customerReferenceIds, ['meeting']);
+});
+
+test('mixed language in structured action fields is checked even when text is Thai', async () => {
+  let calls = 0;
+  const result = await answerConversation({ query: 'ลูกค้าร้องเรียนทำยังไงดี', contextItems: [handbook] }, async () => {
+    if (++calls === 1) return JSON.stringify({ ids: ['handbook'], audience: 'staff', responseMode: 'action' });
+    return JSON.stringify({ text: 'รับฟังลูกค้าก่อน', action: calls === 2 ? 'รับฟัง客户ก่อน' : 'รับฟังลูกค้าก่อน', say: 'ขอทราบปัญหาค่ะ', next: '', ids: ['handbook'] });
+  });
+  assert.equal(calls, 3);
+  assert.match(result.staffAnswer, /ทำก่อน: รับฟังลูกค้าก่อน/);
+  assert.doesNotMatch(result.staffAnswer, /\p{Script=Han}/u);
+});
+
+test('persistent language contamination fails after one retry instead of displaying or stripping the bad answer', async () => {
+  let calls = 0;
+  await assert.rejects(answerConversation({ query: 'ราคาเท่าไร', contextItems: [booking] }, async () => {
+    if (++calls === 1) return JSON.stringify({ ids: ['booking'], audience: 'customer', responseMode: 'fact' });
+    return JSON.stringify({ text: 'ราคา需要ตรวจสอบค่ะ', ids: ['booking'] });
+  }), /mixed-language answer after retry/);
+  assert.equal(calls, 3);
+});
+
+test('explicit requests for Chinese remain supported with valid evidence', async () => {
+  let calls = 0;
+  const result = await answerConversation({ query: 'ขอแปลคำตอบเป็นภาษาจีน', contextItems: [booking] }, async () => {
+    return ++calls === 1 ? JSON.stringify({ ids: ['booking'], audience: 'customer', responseMode: 'message' }) : JSON.stringify({ text: '请先确认预订情况。', ids: ['booking'] });
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.customerAnswer, '请先确认预订情况。');
+});
