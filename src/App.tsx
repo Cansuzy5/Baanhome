@@ -34,7 +34,7 @@ import { INITIAL_B2B_APPOINTMENTS } from './data/b2bAppointments';
 import { KNOWLEDGE_BASE_ITEMS } from './data/knowledgeBase';
 import { 
   createQuestionLog, 
-  createUnansweredQuestion, 
+  saveAnswerFeedback,
   updateUnansweredStatus,
   deleteUnansweredQuestion,
   deleteQuestionLog,
@@ -379,15 +379,15 @@ export default function App() {
                 onOpenSheetsSync={currentRole !== 'Knowledge User' ? () => setShowSheetsSyncModal(true) : undefined}
                 onAddKnowledge={currentRole === 'Administrator' || currentRole === 'Operator' ? () => setShowAddKnowledge(true) : undefined}
                 isUsingCustomSheet={isUsingCustomSheet}
-                onRecordLog={(query, result) => {
+                onRecordLog={(query, result, answer) => {
                   if (query && result) {
                     const newLog = {
-                      id: `log-${Date.now()}`,
+                      id: `log-${answer.answerId}`,
                       timestamp: new Date().toISOString(),
                       staffName: currentStaff.name,
                       department: currentStaff.department,
-                      question: query,
-                      answerSummary: result.item.summary,
+                      question: query.slice(0, 500),
+                      answerSummary: [answer.aiAnswer?.customerAnswer, answer.aiAnswer?.staffAnswer].filter(Boolean).join('\n\n').slice(0, 1000),
                       category: result.item.category,
                       sourceDoc: result.item.sourceDoc,
                       found: true,
@@ -407,16 +407,8 @@ export default function App() {
                     );
                   }
                 }}
-                onAskUnanswered={async (query) => {
-                  const u = {
-                    id: `un-${crypto.randomUUID()}`,
-                    timestamp: new Date().toISOString(),
-                    staffName: currentStaff.name,
-                    department: currentStaff.department,
-                    question: query,
-                    status: 'pending' as const,
-                  };
-                  await createUnansweredQuestion(u);
+                onAnswerFeedback={async (turn, kind, note) => {
+                  await saveAnswerFeedback(turn, currentStaff, kind, note);
                 }}
               />
             )}

@@ -150,3 +150,15 @@ test('conversation HTTP handler returns structured AI response and exposes faile
     if (oldGemini === undefined) delete process.env.GEMINI_API_KEY; else process.env.GEMINI_API_KEY = oldGemini;
   }
 });
+test('feedback and answer revision survive history restore; legacy IDs stay stable and invalid feedback is discarded', () => {
+  const reviewed = { ...turn, answerId: 'revision-1', feedback: 'incomplete' };
+  saveConversation('reviewed', [reviewed]);
+  assert.equal(readConversation('reviewed')[0].answerId, 'revision-1');
+  assert.equal(readConversation('reviewed')[0].feedback, 'incomplete');
+  saveConversation('reviewed', [{ ...reviewed, answerId: 'revision-2', feedback: undefined }]);
+  assert.equal(readConversation('reviewed')[0].feedback, undefined, 'new answer must not inherit the old review');
+  saveConversation('legacy-feedback', [turn]);
+  assert.equal(readConversation('legacy-feedback')[0].answerId, readConversation('legacy-feedback')[0].answerId);
+  saveConversation('invalid-feedback', [{ ...reviewed, feedback: 'invented' }]);
+  assert.equal(readConversation('invalid-feedback')[0].feedback, undefined);
+});

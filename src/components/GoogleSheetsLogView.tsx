@@ -69,7 +69,7 @@ export const GoogleSheetsLogView: React.FC<GoogleSheetsLogViewProps> = ({
       'คำตอบ',
       'หมวด',
       'แหล่งข้อมูล',
-      'พบคำตอบหรือไม่',
+      'พบข้อมูลอ้างอิงหรือไม่',
       'Feedback',
     ];
 
@@ -81,7 +81,7 @@ export const GoogleSheetsLogView: React.FC<GoogleSheetsLogViewProps> = ({
       `"${l.answerSummary.replace(/"/g, '""')}"`,
       `"${l.category}"`,
       `"${l.sourceDoc}"`,
-      `"${l.found ? 'พบคำตอบ' : 'ไม่พบคำตอบ'}"`,
+      `"${l.found ? 'พบข้อมูลอ้างอิง' : 'ไม่พบข้อมูลอ้างอิง'}"`,
       `"${l.feedback || '-'}"`,
     ]);
 
@@ -241,7 +241,7 @@ export const GoogleSheetsLogView: React.FC<GoogleSheetsLogViewProps> = ({
             <div className="text-xl font-bold mt-0.5">{totalLogs} รายการ</div>
           </div>
           <div className="bg-white/10 p-2.5 rounded-lg backdrop-blur-xs">
-            <div className="text-white/70">อัตราพบคำตอบใน Docs</div>
+            <div className="text-white/70">อัตราพบข้อมูลอ้างอิง</div>
             <div className="text-xl font-bold mt-0.5">
               {totalLogs > 0 ? Math.round((foundCount / totalLogs) * 100) : 0}%
             </div>
@@ -287,7 +287,7 @@ export const GoogleSheetsLogView: React.FC<GoogleSheetsLogViewProps> = ({
                 filterFound === 'found' ? 'bg-[#107C41] text-white font-medium' : 'text-[#506356]'
               }`}
             >
-              พบคำตอบ ({foundCount})
+              พบข้อมูลอ้างอิง ({foundCount})
             </button>
             <button
               onClick={() => setFilterFound('not-found')}
@@ -324,7 +324,7 @@ export const GoogleSheetsLogView: React.FC<GoogleSheetsLogViewProps> = ({
                 <th className="p-3 min-w-[260px]">5. คำตอบ</th>
                 <th className="p-3 whitespace-nowrap">6. หมวด</th>
                 <th className="p-3 whitespace-nowrap">7. แหล่งข้อมูล</th>
-                <th className="p-3 whitespace-nowrap">8. พบคำตอบหรือไม่</th>
+                <th className="p-3 whitespace-nowrap">8. พบข้อมูลอ้างอิงหรือไม่</th>
                 <th className="p-3 whitespace-nowrap">9. Feedback</th>
                 <th className="p-3 whitespace-nowrap text-center">จัดการ</th>
               </tr>
@@ -373,24 +373,24 @@ export const GoogleSheetsLogView: React.FC<GoogleSheetsLogViewProps> = ({
                       {log.found ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E4F4E4] text-[#1D7736]">
                           <CheckCircle2 className="w-3 h-3" />
-                          <span>พบคำตอบ</span>
+                          <span>พบข้อมูลอ้างอิง</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#FEECEB] text-[#B91C1C]">
                           <XCircle className="w-3 h-3" />
-                          <span>ไม่พบคำตอบ</span>
+                          <span>ไม่พบข้อมูลอ้างอิง</span>
                         </span>
                       )}
                     </td>
                     <td className="p-3 whitespace-nowrap">
                       {log.feedback === 'accurate' && (
                         <span className="px-2 py-0.5 rounded-md bg-[#E8F5E9] text-[#2E7D32] font-medium text-[11px]">
-                          👍 ถูกต้อง
+                          👍 ผู้ใช้ยืนยันว่าตรงคำถาม
                         </span>
                       )}
                       {log.feedback === 'incomplete' && (
                         <span className="px-2 py-0.5 rounded-md bg-[#FFF3E0] text-[#E65100] font-medium text-[11px]">
-                          ⚠️ ไม่ครบ
+                          ⚠️ ผู้ใช้แจ้งว่ายังไม่ครบ
                         </span>
                       )}
                       {log.feedback === 'incorrect' && (

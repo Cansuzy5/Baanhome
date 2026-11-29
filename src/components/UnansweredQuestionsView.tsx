@@ -81,7 +81,7 @@ export const UnansweredQuestionsView: React.FC<UnansweredQuestionsViewProps> = (
                 </span>
               </div>
               <p className="text-xs text-white/80 mt-0.5">
-                รายการคำถามที่พนักงานค้นหาแล้วไม่เจอ รอการอัปเดตคำตอบลง Google Docs
+                คำถามที่ยังหาคำตอบไม่ได้ หรือพนักงานแจ้งว่าคำตอบยังไม่ครบ รอผู้ดูแลตรวจและอัปเดต
               </p>
             </div>
           </div>
@@ -133,8 +133,8 @@ export const UnansweredQuestionsView: React.FC<UnansweredQuestionsViewProps> = (
         {questions.length === 0 ? (
           <div className="bg-[#FAF8F3] rounded-2xl border border-[#E3DDD0] p-12 text-center text-[#708477]">
             <CheckCircle className="w-10 h-10 text-[#2D5A43] mx-auto mb-2 opacity-50" />
-            <p className="font-semibold text-base">ยอดเยี่ยม! ไม่มีคำถามค้างรออัปเดต</p>
-            <p className="text-xs mt-1">ทุกคำถามที่พนักงานถามเข้ามา มีข้อมูลครบถ้วนในฐานความรู้ Google Docs</p>
+            <p className="font-semibold text-base">ยังไม่มีรายการที่ส่งเข้าคิวตรวจคำตอบ</p>
+            <p className="text-xs mt-1">หากคำตอบยังไม่ครบ กด “ยังไม่ครบ / ไม่ตรงคำถาม” ใต้คำตอบเพื่อส่งให้ผู้ดูแลตรวจ</p>
           </div>
         ) : (
           rows.map(({ q, count }) => {
@@ -180,6 +180,13 @@ export const UnansweredQuestionsView: React.FC<UnansweredQuestionsViewProps> = (
                     <h4 className="text-base font-bold text-[#1B3D2F] mb-1.5 leading-snug">
                       "{q.question}"
                     </h4>
+
+                    {q.answerText && <details className="my-3 rounded-xl bg-[#F7F5EF] p-3 text-sm text-[#374B3E]">
+                      <summary className="cursor-pointer font-medium">คำตอบ AI ที่พนักงานแจ้งว่ายังไม่ครบ</summary>
+                      <p className="mt-2 whitespace-pre-wrap break-words leading-7">{q.answerText}</p>
+                      {!!q.sourceIds?.length && <p className="mt-2 text-xs text-[#8C9E90]">ข้อมูลอ้างอิง: {q.sourceIds.join(', ')}</p>}
+                    </details>}
+                    {q.answerText && <p className="mb-3 whitespace-pre-wrap break-words text-sm text-[#7D4E19]"><strong>สิ่งที่พนักงานอยากให้เพิ่มเติม:</strong> {q.feedbackNote || 'ไม่ได้ระบุหมายเหตุเพิ่มเติม กรุณาตรวจคำถามเทียบกับคำตอบเดิม'}</p>}
 
                     {count > 1 && <p className="mb-2 text-xs font-semibold text-[#7D4E19]">คำถามซ้ำที่ยังเปิดอยู่ {count} รายการ</p>}
 

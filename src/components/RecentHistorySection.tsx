@@ -83,7 +83,7 @@ export const RecentHistorySection: React.FC<RecentHistorySectionProps> = ({
               {log.found ? (
                 <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-[#E5EFE2] text-[#24583C] font-semibold border border-[#CDE1C8]">
                   <CheckCircle className="w-3.5 h-3.5 text-[#238636]" />
-                  <span>พบคำตอบ</span>
+                  <span>พบข้อมูลอ้างอิง</span>
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-full bg-[#FDF0DE] text-[#8C5810] font-semibold border border-[#F3DFC1]">

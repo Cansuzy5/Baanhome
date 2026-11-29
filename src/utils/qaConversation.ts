@@ -9,6 +9,8 @@ export interface ConversationTurn {
   createdAt: string;
   usedContext: boolean;
   aiAnswer?: { text: string; references: string[]; customerAnswer?: string; staffAnswer?: string; customerReferenceIds?: string[] };
+  answerId?: string;
+  feedback?: 'accurate' | 'incomplete';
   error?: string;
   restored?: boolean;
 }
@@ -23,6 +25,7 @@ function cleanTurn(t: any): ConversationTurn | null {
   const staffAnswer = typeof answer?.staffAnswer === 'string' ? answer.staffAnswer.slice(0, 20000) : '';
   return { id: t.id, question: t.question.slice(0, 1000), searchQuery: t.searchQuery.slice(0, 1600), sourceIds: ids(t.sourceIds), createdAt: t.createdAt, usedContext: !!t.usedContext,
     ...(customerAnswer || staffAnswer ? { aiAnswer: { text: customerAnswer || staffAnswer, customerAnswer, staffAnswer, references: ids(answer.references), customerReferenceIds: ids(answer.customerReferenceIds) } } : {}),
+    ...(typeof t.answerId === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(t.answerId) ? { answerId: t.answerId, ...(['accurate', 'incomplete'].includes(t.feedback) ? { feedback: t.feedback } : {}) } : {}),
     ...(typeof t.error === 'string' ? { error: t.error.slice(0, 1000) } : {}) };
 }
 export function readConversation(accountId: string): ConversationTurn[] {
@@ -30,7 +33,7 @@ export function readConversation(accountId: string): ConversationTurn[] {
   try {
     const value = sessionHistory.get(accountId) || JSON.parse(localStorage.getItem(keyFor(accountId)) || '[]');
     if (!Array.isArray(value)) return [];
-    return value.map(cleanTurn).filter((t): t is ConversationTurn => !!t).slice(-MAX_CONVERSATION_TURNS).map(t => ({ ...t, restored: !!t.aiAnswer }));
+    return value.map(cleanTurn).filter((t): t is ConversationTurn => !!t).slice(-MAX_CONVERSATION_TURNS).map(t => ({ ...t, restored: !!t.aiAnswer, ...(t.aiAnswer ? { answerId: t.answerId || `legacy-${t.id.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 85)}` } : {}) }));
   } catch { return []; }
 }
 export function saveConversation(accountId: string, turns: ConversationTurn[]) {

@@ -13,9 +13,15 @@ import {
   limit,
   serverTimestamp,
   getDocs,
-  deleteDoc
+  deleteDoc,
+  documentId,
+  where,
+  runTransaction
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { buildAnswerFeedback, feedbackRows, mergeAnswerFeedbackLogs, FEEDBACK_PREFIX, type AnswerFeedbackKind, type AnswerFeedbackRecord } from './answerFeedback';
+import type { ConversationTurn } from './qaConversation';
+import type { StaffProfile } from '../types';
 import { QuestionLog, UnansweredQuestion, FeedbackType, KnowledgeCategory } from '../types';
 
 const app = initializeApp(firebaseConfig);
@@ -149,19 +155,19 @@ export async function createQuestionLog(log:Omit<QuestionLog,'feedback'|'feedbac
  try {await setDoc(doc(db,'questionLogs',log.id),{...JSON.parse(JSON.stringify(log)),createdAt:serverTimestamp()});}catch(error){syncError(error);}
 }
 export async function updateQuestionLogFeedback(id:string,feedback:FeedbackType,note?:string) {
- try {await updateDoc(doc(db,'questionLogs',id),{feedback,...(note!==undefined?{feedbackNote:note}:{})});}catch(error){syncError(error);}
+ try {if(id.startsWith(FEEDBACK_PREFIX)) throw new Error('ความเห็นต่อคำตอบนี้บันทึกไว้แล้ว'); await updateDoc(doc(db,'questionLogs',id),{feedback,...(note!==undefined?{feedbackNote:note}:{})});}catch(error){syncError(error);}
 }
 export async function createUnansweredQuestion(q:UnansweredQuestion) {
  try {await setDoc(doc(db,'unansweredQuestions',q.id),{...JSON.parse(JSON.stringify(q)),createdAt:serverTimestamp()});}catch(error){syncError(error);}
 }
 export async function updateUnansweredStatus(id:string,status:'pending'|'assigned'|'resolved',notes?:string) {
- try {await updateDoc(doc(db,'unansweredQuestions',id),{status,...(notes!==undefined?{adminNotes:notes}:{})});}catch(error){syncError(error);}
+ try {if(id.startsWith(FEEDBACK_PREFIX)) await updateDoc(doc(db,'systemConfig',id),{'queue.status':status,...(notes!==undefined?{'queue.adminNotes':notes}:{})}); else await updateDoc(doc(db,'unansweredQuestions',id),{status,...(notes!==undefined?{adminNotes:notes}:{})});}catch(error){syncError(error);}
 }
 export async function deleteUnansweredQuestion(id:string) {
- try {await deleteDoc(doc(db,'unansweredQuestions',id));}catch(error){syncError(error);}
+ try {if(id.startsWith(FEEDBACK_PREFIX)) await updateDoc(doc(db,'systemConfig',id),{queueDeleted:true}); else await deleteDoc(doc(db,'unansweredQuestions',id));}catch(error){syncError(error);}
 }
 export async function deleteQuestionLog(id:string) {
- try {await deleteDoc(doc(db,'questionLogs',id));}catch(error){syncError(error);}
+ try {if(id.startsWith(FEEDBACK_PREFIX)) await updateDoc(doc(db,'systemConfig',id),{logDeleted:true}); else await deleteDoc(doc(db,'questionLogs',id));}catch(error){syncError(error);}
 }
 
 export async function checkConnection() {
@@ -179,5 +185,36 @@ function subscribeCentralCollection<T>(name:string,cache:(items:T[])=>void,callb
   cache(items);callback(items);
  },error=>{handleFirestoreError(error,OperationType.LIST,name);window.dispatchEvent(new CustomEvent('baanhome-sync-error',{detail:'อ่านประวัติจาก Firestore ไม่สำเร็จ ข้อมูลอาจยังไม่ล่าสุด'}));});
 }
-export function subscribeQuestionLogs(callback:(logs:QuestionLog[])=>void) {return subscribeCentralCollection('questionLogs',saveLocalQuestionLogs,callback);}
-export function subscribeUnansweredQuestions(callback:(items:UnansweredQuestion[])=>void) {return subscribeCentralCollection('unansweredQuestions',saveLocalUnansweredQuestions,callback);}
+// Per-answer documents use the existing shared-config permission boundary. A transaction
+// commits the human feedback and its review queue item together, without rule changes,
+// array overwrites, or a local/serverless fallback that could falsely report success.
+export async function saveAnswerFeedback(turn:ConversationTurn,staff:StaffProfile,kind:AnswerFeedbackKind,note:string) {
+ const record=buildAnswerFeedback(turn,staff,kind,note);
+ try {
+  await runTransaction(db,async tx=>{
+   const ref=doc(db,'systemConfig',record.log.id);
+   const existing=await tx.get(ref);
+   if(existing.exists()) {
+    if(existing.data().log?.feedback!==kind) throw new Error('คำตอบนี้ได้รับการประเมินแล้ว กรุณาโหลดประวัติใหม่');
+    return; // Retrying never recreates a resolved/deleted queue item.
+   }
+   tx.set(ref,{...record,createdAt:serverTimestamp()});
+  });
+ } catch(error) {syncError(error);}
+}
+
+function subscribeWithFeedback<T extends QuestionLog|UnansweredQuestion>(kind:'log'|'queue',cache:(items:T[])=>void,callback:(items:T[])=>void) {
+ let legacy:T[]=[]; let feedback:T[]=[]; let records:AnswerFeedbackRecord[]=[]; let legacyReady=false; let feedbackReady=false;
+ const emit=()=>{if(!legacyReady||!feedbackReady)return; const items=(kind==='log'?mergeAnswerFeedbackLogs(legacy as QuestionLog[],records) as T[]:[...legacy,...feedback]).sort((a,b)=>b.timestamp.localeCompare(a.timestamp));cache(items);callback(items);};
+ const stopLegacy=subscribeCentralCollection<T>(kind==='log'?'questionLogs':'unansweredQuestions',()=>{},items=>{legacy=items;legacyReady=true;emit();});
+ const feedbackQuery=query(collection(db,'systemConfig'),where(documentId(),'>=',FEEDBACK_PREFIX),where(documentId(),'<=',FEEDBACK_PREFIX+'\uf8ff'));
+ const stopFeedback=onSnapshot(feedbackQuery,{includeMetadataChanges:true},snapshot=>{
+  if(snapshot.metadata.fromCache||snapshot.metadata.hasPendingWrites)return;
+  records=snapshot.docs.map(d=>d.data() as AnswerFeedbackRecord);
+  feedback=(kind==='log'?feedbackRows(records,'log'):feedbackRows(records,'queue')) as T[];
+  feedbackReady=true;emit();
+ },error=>{handleFirestoreError(error,OperationType.LIST,'answer-feedback');window.dispatchEvent(new CustomEvent('baanhome-sync-error',{detail:'อ่านความเห็นต่อคำตอบไม่สำเร็จ ข้อมูลอาจยังไม่ล่าสุด'}));});
+ return ()=>{stopLegacy();stopFeedback();};
+}
+export function subscribeQuestionLogs(callback:(logs:QuestionLog[])=>void) {return subscribeWithFeedback('log',saveLocalQuestionLogs,callback);}
+export function subscribeUnansweredQuestions(callback:(items:UnansweredQuestion[])=>void) {return subscribeWithFeedback('queue',saveLocalUnansweredQuestions,callback);}

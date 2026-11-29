@@ -32,7 +32,7 @@ export function exportQuestionLogsToCSV(logs: QuestionLog[]) {
 }
 
 export function exportUnansweredToCSV(questions: UnansweredQuestion[]) {
-  const headers = ['ID', 'วันที่-เวลา', 'ชื่อผู้ถาม', 'แผนก', 'คำถาม', 'สถานะ', 'หมวดหมู่ที่แนะนำ', 'บันทึกจากผู้ดูแล (Admin Notes)'];
+  const headers = ['ID', 'วันที่-เวลา', 'ชื่อผู้ถาม', 'แผนก', 'คำถาม', 'สถานะ', 'หมวดหมู่ที่แนะนำ', 'บันทึกจากผู้ดูแล (Admin Notes)', 'คำตอบ AI เดิม', 'สิ่งที่พนักงานแจ้งว่ายังขาด'];
   
   const rows = questions.map(q => [
     q.id,
@@ -42,7 +42,9 @@ export function exportUnansweredToCSV(questions: UnansweredQuestion[]) {
     `"${(q.question || '').replace(/"/g, '""')}"`,
     q.status,
     `"${q.suggestedCategory || '-'}"`,
-    `"${(q.adminNotes || '').replace(/"/g, '""')}"`
+    `"${(q.adminNotes || '').replace(/"/g, '""')}"`,
+    `"${(q.answerText || '').replace(/"/g, '""')}"`,
+    `"${(q.feedbackNote || '').replace(/"/g, '""')}"`
   ]);
 
   const csvContent = [headers.join(','), ...rows.map(row => row.join(','))].join('\n');

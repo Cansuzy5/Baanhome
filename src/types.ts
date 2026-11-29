@@ -290,6 +290,9 @@ export interface QuestionLog {
 }
 
 export interface UnansweredQuestion {
+  answerText?: string;
+  feedbackNote?: string;
+  sourceIds?: string[];
   id: string;
   timestamp: string;
   staffName: string;
