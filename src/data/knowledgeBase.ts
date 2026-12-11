@@ -355,11 +355,11 @@ const LEGACY_BH_ITEMS: KnowledgeItem[] = [
     category: 'reservation',
     title: 'เวลา Check-in / Check-out',
     keywords: ['check in', 'check-in', 'เช็กอิน', 'check out', 'check-out', 'เช็กเอาต์', 'เข้าพักกี่โมง', 'ออกกี่โมง', 'เวลาเช็กอิน', 'เวลาเช็คเอาท์'],
-    customerMessage: 'เวลา Check-in ตั้งแต่ 14:00 น. และ Check-out ก่อน 11:00 น. ค่ะ 🕒',
-    summary: 'Check-in 14:00 น. / Check-out ก่อน 11:00 น.',
+    customerMessage: 'เวลา Check-in ตั้งแต่ 14:00 น. และ Check-out ก่อน 12:00 น. ค่ะ 🕒',
+    summary: 'Check-in 14:00 น. / Check-out ก่อน 12:00 น.',
     detail: [
       'เวลา Check-in: ตั้งแต่ 14:00 น. เป็นต้นไป',
-      'เวลา Check-out: ก่อน 11:00 น.',
+      'เวลา Check-out: ก่อน 12:00 น.',
       'ใช้กับห้องพักและพูลวิลล่าตามข้อมูลที่ยืนยัน',
     ],
     nextActions: [
