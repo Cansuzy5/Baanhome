@@ -22,10 +22,31 @@ function isImmediateQuestion(query: string) {
   return /(?:ทำ(?:ยังไง|ยังงัย|อย่างไร|ไง)(?:ดี|ต่อ)?|ทำ(?:อะไร|อย่างไร)ต่อ|แก้ปัญหาเฉพาะหน้า|รับมือ(?:ยังไง|ไงดี)|ทำอะไรก่อน)(?:[?？!！]|ครับ|คะ|ค่ะ)*$/u.test(text);
 }
 
+function regularStayHours(query: string, items: any[]) {
+  const compact = query.toLowerCase().replace(/[\s/,?？-]+/gu, '')
+    .replace(/(?:เช็ค|เช็ก)อิน/gu, 'checkin')
+    .replace(/(?:เช็ค|เช็ก)(?:เอาต์|เอาท์|เอ้า|เอา)/gu, 'checkout');
+  if (!/^(?:เวลา)?(?:บ้านโฮม|รีสอร์ท|พูลวิลล่า)?checkin(?:และ|กับ)?checkout(?:ของ)?(?:บ้านโฮม|รีสอร์ท|พูลวิลล่า)?(?:กี่โมง|เวลาไหน)?(?:ครับ|ค่ะ|คะ|หน่อย)?$/u.test(compact)) return null;
+  const policy = items.find(item => item.customerReady === true &&
+    item.title === 'เวลาเช็กอินและเช็กเอาต์บ้านโฮม (Check-in / Check-out)' &&
+    /เช็กอิน\s*14:00[\s\S]*เช็กเอาต์\s*12:00/u.test(item.customerMessage || ''));
+  const reference = policy || items.find(item => item.customerReady === true &&
+    ['KH-032', 'kb-checkin-checkout'].includes(item.id));
+  if (!reference) return null;
+  return {
+    customerAnswer: 'รีสอร์ทและพูลวิลล่าบ้านโฮม เช็กอินเวลา 14:00 น. และเช็กเอาต์เวลา 12:00 น. ค่ะ',
+    staffAnswer: '',
+    referenceIds: [reference.id],
+    customerReferenceIds: [reference.id],
+  };
+}
+
 export async function answerConversation(body: any, generate: (prompt: string) => Promise<string>) {
   const query = typeof body.query === 'string' ? body.query.trim().slice(0, 1000) : '';
   if (!query || !Array.isArray(body.contextItems) || body.contextItems.length > 2500) throw new Error('Invalid request');
   const items = body.contextItems.filter((i: any) => i && typeof i.id === 'string' && typeof i.title === 'string');
+  const stayHours = regularStayHours(query, items);
+  if (stayHours) return stayHours;
   const history = Array.isArray(body.history) ? body.history.slice(-4).map((t: any) => ({ question: String(t.question || '').slice(0, 1000), subjects: Array.isArray(t.subjects) ? t.subjects.slice(0, 12).map((s: any) => String(s).slice(0, 200)) : [], customerAnswer: String(t.customerAnswer || '').slice(0, 2000), staffAnswer: String(t.staffAnswer || '').slice(0, 2000) })) : [];
   const catalog = items.map((i: any) => ({ id: i.id, title: i.title, category: i.category, summary: String(i.summary || '').slice(0, 220) }));
   const catalogJson = JSON.stringify(catalog);
